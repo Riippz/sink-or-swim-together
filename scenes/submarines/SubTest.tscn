@@ -1,4 +1,4 @@
-﻿[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/models/submarines/sub_mk1_hull.blend" id="1_hull"]
 [ext_resource type="PackedScene" path="res://assets/models/stations/torpedo_tube.blend" id="2_tube"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://scripts/stations/ammo_crate.gd" id="10_ammo_script"]
 [ext_resource type="Script" path="res://scripts/stations/reactor_core.gd" id="11_reactor_script"]
 [ext_resource type="Script" path="res://scripts/core/hull_manager.gd" id="12_hull_manager"]
+[ext_resource type="Script" path="res://scripts/core/pulsing_light.gd" id="99_warn"]
 
 [sub_resource type="Environment" id="Environment_mk1"]
 background_mode = 1
@@ -224,3 +225,17 @@ theme_override_constants/margin_bottom = 8
 layout_mode = 2
 text = "Hold [E] to repair leak"
 horizontal_alignment = 1
+
+[node name="WarnLightBow" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.45, 1.65, 0)
+light_color = Color(1, 0.16, 0.1, 1)
+light_energy = 2.0
+omni_range = 6.0
+script = ExtResource("99_warn")
+
+[node name="WarnLightStern" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, 1.65, 0)
+light_color = Color(1, 0.16, 0.1, 1)
+light_energy = 2.0
+omni_range = 6.0
+script = ExtResource("99_warn")
