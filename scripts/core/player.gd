@@ -30,6 +30,13 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _repairing_leak: HullLeak = null
 var _anim_player: AnimationPlayer = null
 var _input_locked: bool = false
+var _splash_particles: GPUParticles3D = null
+var _foam_particles: GPUParticles3D = null
+var _last_splash_pos: Vector3 = Vector3.ZERO
+var _last_splash_dir: Vector2 = Vector2.ZERO
+var _stride_phase: float = 0.0
+var _step_foot_side: float = 1.0
+var _splash_cooldown: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -41,7 +48,9 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	_apply_peer_tint()
 	_setup_animations()
+	_setup_splash_particles()
 	_play_anim(current_anim)
+	_last_splash_pos = global_position
 
 	# Sync existing carried item to late-joining peers.
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -50,6 +59,10 @@ func _ready() -> void:
 func _on_peer_connected(peer_id: int) -> void:
 	if multiplayer.is_server() and carried_item_type != "":
 		set_carried_item_rpc.rpc_id.call_deferred(peer_id, carried_item_type)
+
+
+func _process(delta: float) -> void:
+	_update_water_splashes(delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -250,6 +263,144 @@ func _tint_suit_meshes(node: Node, suit_color: Color) -> void:
 
 	for child in node.get_children():
 		_tint_suit_meshes(child, suit_color)
+
+
+func _setup_splash_particles() -> void:
+	# 1. Heavy water droplet spray bursting upward and outward.
+	var droplets := GPUParticles3D.new()
+	droplets.name = "SplashParticles"
+	droplets.emitting = false
+	droplets.one_shot = true
+	droplets.explosiveness = 0.9
+	droplets.amount = 28
+	droplets.lifetime = 0.48
+	droplets.position = Vector3(0.0, 0.08, 0.0)
+
+	var drop_proc := ParticleProcessMaterial.new()
+	drop_proc.direction = Vector3(0.0, 1.0, 0.0)
+	drop_proc.spread = 68.0
+	drop_proc.initial_velocity_min = 2.2
+	drop_proc.initial_velocity_max = 4.5
+	drop_proc.gravity = Vector3(0.0, -10.5, 0.0)
+	drop_proc.scale_min = 0.5
+	drop_proc.scale_max = 1.45
+	drop_proc.color = Color(0.84, 0.96, 1.0, 0.92)
+	droplets.process_material = drop_proc
+
+	var drop_mesh := SphereMesh.new()
+	drop_mesh.radius = 0.065
+	drop_mesh.height = 0.13
+	drop_mesh.radial_segments = 8
+	drop_mesh.rings = 4
+	var drop_mat := StandardMaterial3D.new()
+	drop_mat.albedo_color = Color(0.86, 0.97, 1.0, 0.9)
+	drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drop_mat.roughness = 0.12
+	drop_mesh.material = drop_mat
+	droplets.draw_pass_1 = drop_mesh
+
+	add_child(droplets)
+	_splash_particles = droplets
+
+	# 2. Quick white foam puffs expanding around the player's feet.
+	var foam := GPUParticles3D.new()
+	foam.name = "SplashFoamParticles"
+	foam.emitting = false
+	foam.one_shot = true
+	foam.explosiveness = 0.85
+	foam.amount = 12
+	foam.lifetime = 0.36
+	foam.position = Vector3(0.0, 0.08, 0.0)
+
+	var foam_proc := ParticleProcessMaterial.new()
+	foam_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	foam_proc.emission_ring_axis = Vector3(0.0, 1.0, 0.0)
+	foam_proc.emission_ring_radius = 0.36
+	foam_proc.emission_ring_inner_radius = 0.12
+	foam_proc.emission_ring_height = 0.05
+	foam_proc.direction = Vector3(0.0, 0.35, 0.0)
+	foam_proc.spread = 85.0
+	foam_proc.initial_velocity_min = 0.7
+	foam_proc.initial_velocity_max = 1.6
+	foam_proc.gravity = Vector3(0.0, -1.8, 0.0)
+	foam_proc.scale_min = 0.7
+	foam_proc.scale_max = 1.5
+	foam_proc.color = Color(0.95, 0.99, 1.0, 0.8)
+	foam.process_material = foam_proc
+
+	var foam_mesh := SphereMesh.new()
+	foam_mesh.radius = 0.095
+	foam_mesh.height = 0.11
+	foam_mesh.radial_segments = 8
+	foam_mesh.rings = 4
+	var foam_mat := StandardMaterial3D.new()
+	foam_mat.albedo_color = Color(0.94, 0.98, 1.0, 0.78)
+	foam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	foam_mat.roughness = 0.35
+	foam_mesh.material = foam_mat
+	foam.draw_pass_1 = foam_mesh
+
+	add_child(foam)
+	_foam_particles = foam
+
+
+func _update_water_splashes(delta: float) -> void:
+	if not is_inside_tree() or not is_instance_valid(_splash_particles):
+		return
+
+	_splash_cooldown = maxf(0.0, _splash_cooldown - delta)
+	var cur_pos := global_position
+	var delta_xz := Vector2(cur_pos.x - _last_splash_pos.x, cur_pos.z - _last_splash_pos.z)
+	var moved: float = delta_xz.length()
+	_last_splash_pos = cur_pos
+
+	if _splash_cooldown > 0.0:
+		return
+
+	var hull_mgr := get_tree().get_first_node_in_group("hull_manager")
+	if not hull_mgr:
+		return
+
+	var w_level: float = float(hull_mgr.get("water_level"))
+	if w_level <= 0.03:
+		return
+
+	var speed: float = moved / maxf(delta, 0.001)
+	if speed <= 0.45:
+		return
+
+	var cur_dir := delta_xz / maxf(moved, 0.0001)
+	var sharp_turn: bool = _last_splash_dir.length_squared() > 0.5 and _last_splash_dir.dot(cur_dir) < 0.45
+	_last_splash_dir = cur_dir
+
+	# Advance stride phase proportional to wading speed; fire a crisp step burst on each footfall.
+	var prev_step: int = floori(_stride_phase)
+	_stride_phase += speed * 0.62 * delta
+	var stepped: bool = floori(_stride_phase) > prev_step
+
+	if (stepped or sharp_turn) and _splash_cooldown <= 0.0:
+		_step_foot_side = -_step_foot_side
+		var shallow_boost: float = lerpf(1.15, 0.85, clampf(w_level, 0.0, 1.0))
+		var intensity: float = clampf(((speed - 0.35) / 4.5) * shallow_boost, 0.32, 1.0)
+		if sharp_turn:
+			intensity = 1.0
+
+		var surface_y: float = lerpf(0.04, 0.62, w_level)
+		# Alternate slightly left/right at the lifting foot for a natural wading cadence.
+		var foot_offset := Vector3(_step_foot_side * 0.18, surface_y, 0.08)
+
+		_splash_particles.position = foot_offset
+		_splash_particles.amount_ratio = intensity
+		_splash_particles.restart()
+		_splash_particles.emitting = true
+
+		if is_instance_valid(_foam_particles):
+			_foam_particles.position = foot_offset
+			_foam_particles.amount_ratio = clampf(intensity * 0.7, 0.25, 0.75)
+			_foam_particles.restart()
+			_foam_particles.emitting = true
+
+		_splash_cooldown = 0.08
 
 
 func _try_interact() -> void:

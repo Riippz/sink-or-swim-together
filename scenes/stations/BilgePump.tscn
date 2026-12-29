@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/stations/bilge_pump.gd" id="1_pump"]
 
@@ -29,6 +29,33 @@ size = Vector3(0.95, 1.0, 0.95)
 height = 2.4
 radius = 2.0
 
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_drain"]
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0.15
+emission_ring_radius = 0.85
+emission_ring_inner_radius = 0.25
+direction = Vector3(0, 1, 0)
+spread = 35.0
+initial_velocity_min = 0.5
+initial_velocity_max = 1.2
+gravity = Vector3(0, 0.8, 0)
+scale_min = 0.5
+scale_max = 1.1
+color = Color(0.65, 0.94, 1, 0.75)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bubble"]
+transparency = 1
+albedo_color = Color(0.7, 0.95, 1, 0.75)
+roughness = 0.1
+
+[sub_resource type="SphereMesh" id="SphereMesh_bubble"]
+material = SubResource("StandardMaterial3D_bubble")
+radius = 0.05
+height = 0.1
+radial_segments = 8
+rings = 4
+
 [node name="BilgePump" type="StaticBody3D"]
 script = ExtResource("1_pump")
 interaction_radius = 2.2
@@ -57,3 +84,11 @@ billboard = 1
 text = "BILGE PUMP"
 font_size = 40
 outline_size = 8
+
+[node name="DrainParticles" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+emitting = false
+amount = 20
+lifetime = 0.7
+process_material = SubResource("ParticleProcessMaterial_drain")
+draw_pass_1 = SubResource("SphereMesh_bubble")

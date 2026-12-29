@@ -132,8 +132,11 @@ func _set_repairing_on_server(peer_id: int, is_repairing: bool) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _sync_repair_state(progress: float, repairer_peer_id: int) -> void:
+	var prev_progress: float = repair_progress
 	repair_progress = clampf(progress, 0.0, 100.0)
 	active_repairer_peer_id = repairer_peer_id
+	if is_inside_tree() and active_repairer_peer_id > 0 and repair_progress > prev_progress:
+		SfxBus.play(get_tree(), "repair_tick")
 	_update_label()
 
 

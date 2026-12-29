@@ -55,13 +55,16 @@ func _sync_loaded_state(loaded: bool) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _spawn_projectile(spawn_transform: Transform3D) -> void:
-	if not projectile_scene:
+	if not is_inside_tree() or not projectile_scene:
 		return
 
 	var projectile := projectile_scene.instantiate() as Node3D
 	var target_root: Node = get_tree().current_scene if get_tree().current_scene else get_parent()
 	target_root.add_child(projectile)
 	projectile.global_transform = spawn_transform
+
+	SfxBus.play(get_tree(), "torpedo_fire")
+	CameraShake.shake(get_tree(), 0.5)
 
 
 func _update_visuals() -> void:

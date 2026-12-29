@@ -16,6 +16,10 @@
 [ext_resource type="Script" uid="uid://bo03j87d5pkvc" path="res://scripts/core/run_manager.gd" id="14_run_manager"]
 [ext_resource type="PackedScene" uid="uid://b4oawl23ebq1s" path="res://scenes/submarines/sub_mk1_props.blend" id="17_n4gfj"]
 [ext_resource type="Script" uid="uid://ja2kwx8gxqr5" path="res://scripts/core/pulsing_light.gd" id="99_warn"]
+[ext_resource type="Script" path="res://scripts/core/camera_shake.gd" id="100_cam_shake"]
+[ext_resource type="Script" path="res://scripts/core/sfx_bus.gd" id="101_sfx_bus"]
+[ext_resource type="Shader" path="res://resources/shaders/flood_water.gdshader" id="102_water_shader"]
+[ext_resource type="Script" path="res://scripts/core/flood_water.gd" id="103_flood_water"]
 
 [sub_resource type="Environment" id="Environment_mk1"]
 background_mode = 1
@@ -32,6 +36,22 @@ radius = 2.2
 height = 2.4
 radius = 2.0
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_flood"]
+render_priority = 0
+shader = ExtResource("102_water_shader")
+shader_parameter/water_level = 0.0
+shader_parameter/pump_drain_factor = 0.0
+shader_parameter/shallow_color = Color(0.1, 0.56, 0.68, 1)
+shader_parameter/deep_color = Color(0.02, 0.14, 0.24, 1)
+shader_parameter/foam_color = Color(0.84, 0.95, 0.99, 1)
+shader_parameter/hull_half_extents = Vector2(6.6, 2.6)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_flood"]
+material = SubResource("ShaderMaterial_flood")
+size = Vector2(13.2, 5.2)
+subdivide_width = 64
+subdivide_depth = 32
+
 [node name="SubTest" type="Node3D" unique_id=1735259158]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=113113963]
@@ -45,8 +65,18 @@ shadow_enabled = true
 transform = Transform3D(1, 0, 0, 0, 0.766044, 0.642788, 0, -0.642788, 0.766044, 0, 9.5, 11.5)
 current = true
 fov = 45.0
+script = ExtResource("100_cam_shake")
+
+[node name="SfxBus" type="Node" parent="."]
+script = ExtResource("101_sfx_bus")
 
 [node name="HullMK1" parent="." unique_id=580773681 instance=ExtResource("1_hull")]
+
+[node name="FloodWater" type="MeshInstance3D" parent="."]
+visible = false
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_flood")
+script = ExtResource("103_flood_water")
 
 [node name="SpawnPoint" type="Marker3D" parent="." unique_id=1529466198]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)

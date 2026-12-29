@@ -16,6 +16,8 @@ extends Node
 @export var pump_drain_reduction: float = 1.5
 @export var pump_recovery_rate: float = 0.8
 @export var pump_recovery_cap: float = 90.0
+@export var water_fill_per_leak: float = 0.032
+@export var pump_water_drain_rate: float = 0.14
 
 @onready var leak_slots_container: Node3D = $"../LeakSlots"
 @onready var active_leaks_container: Node3D = $"../ActiveLeaks"
@@ -38,6 +40,7 @@ var pump_active: bool = false
 var pump_time_remaining: float = 0.0
 var pump_cooldown_remaining: float = 0.0
 var current_net_drain: float = 0.0
+var water_level: float = 0.0
 
 var _session_running: bool = false
 var _spawn_timer: float = 0.0
@@ -119,20 +122,33 @@ func _process(delta: float) -> void:
 		if current_net_drain > 0.0:
 			hull_integrity = maxf(0.0, hull_integrity - current_net_drain * delta)
 
+	# Authoritative interior floodwater level (rises with leaks/damage, drains briskly when pumping).
+	var min_damage_water: float = clampf((100.0 - hull_integrity) / 100.0 * 0.85, 0.0, 0.95)
+	if pump_active:
+		water_level = maxf(0.0, water_level - pump_water_drain_rate * delta)
+	elif leak_count > 0:
+		var leak_fill: float = float(leak_count) * water_fill_per_leak * _get_drain_multiplier()
+		water_level = clampf(maxf(water_level + leak_fill * delta, min_damage_water), 0.0, 1.0)
+	else:
+		water_level = move_toward(water_level, min_damage_water, 0.04 * delta)
+
 	if hull_integrity <= 0.0:
 		is_game_over = true
 		pump_active = false
 		pump_time_remaining = 0.0
 		current_net_drain = 0.0
+		water_level = 1.0
 		print("[HullManager] HULL BREACHED / GAME OVER!")
+		_sync_water_level.rpc(water_level)
 		_sync_pump_state.rpc(false, 0.0, pump_cooldown_remaining, 0.0)
 		_sync_hull_state.rpc(0.0, true)
 		return
 
-	# Sync hull HP and pump state periodically (or immediately on pump phase transition).
+	# Sync hull HP, water level, and pump state periodically (or immediately on pump phase transition).
 	_sync_timer += delta
 	if pump_state_changed or _sync_timer >= sync_interval:
 		_sync_timer = 0.0
+		_sync_water_level.rpc(water_level)
 		_sync_pump_state.rpc(pump_active, pump_time_remaining, pump_cooldown_remaining, current_net_drain)
 		_sync_hull_state.rpc(hull_integrity, is_game_over)
 
@@ -202,6 +218,8 @@ func end_encounter_clear_leaks() -> void:
 	for slot_idx in slots_to_remove:
 		_remove_leak_rpc.rpc(slot_idx)
 
+	water_level = minf(water_level, clampf((100.0 - hull_integrity) / 100.0 * 0.5, 0.0, 0.5))
+	_sync_water_level.rpc(water_level)
 	_sync_pump_state.rpc(pump_active, pump_time_remaining, pump_cooldown_remaining, 0.0)
 	_sync_hull_state.rpc(hull_integrity, is_game_over)
 
@@ -212,6 +230,8 @@ func heal_hull_on_server(amount: float) -> void:
 		return
 
 	hull_integrity = minf(100.0, hull_integrity + amount)
+	water_level = maxf(0.0, water_level - amount / 100.0)
+	_sync_water_level.rpc(water_level)
 	_sync_hull_state.rpc(hull_integrity, is_game_over)
 
 
@@ -297,7 +317,8 @@ func _on_peer_connected(peer_id: int) -> void:
 	if not multiplayer.is_server() or not _session_running:
 		return
 
-	# Sync current hull state, bilge pump state, and all active leaks to the newly joined client.
+	# Sync current hull state, water level, bilge pump state, and all active leaks to the newly joined client.
+	_sync_water_level.rpc_id(peer_id, water_level)
 	_sync_pump_state.rpc_id(peer_id, pump_active, pump_time_remaining, pump_cooldown_remaining, current_net_drain)
 	_sync_hull_state.rpc_id(peer_id, hull_integrity, is_game_over)
 	for child in active_leaks_container.get_children():
@@ -397,6 +418,10 @@ func _spawn_leak_rpc(slot_index: int, initial_progress: float, repairer_peer_id:
 	if multiplayer.is_server():
 		leak.repaired.connect(_on_leak_repaired)
 
+	if is_inside_tree() and initial_progress <= 0.0:
+		SfxBus.play(get_tree(), "leak_spawn")
+		CameraShake.shake(get_tree(), 0.28)
+
 	_update_hud()
 
 
@@ -407,6 +432,11 @@ func _remove_leak_rpc(slot_index: int) -> void:
 
 	var leak := active_leaks_container.get_node_or_null(_leak_node_name(slot_index))
 	if leak:
+		if is_inside_tree() and not is_game_over:
+			var run_mgr := get_tree().get_first_node_in_group("run_manager")
+			var in_encounter: bool = encounter_active or (run_mgr != null and int(run_mgr.get("phase")) == 1)
+			if in_encounter:
+				SfxBus.play(get_tree(), "repair_complete")
 		active_leaks_container.remove_child(leak)
 		leak.queue_free()
 
@@ -415,18 +445,30 @@ func _remove_leak_rpc(slot_index: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _sync_hull_state(hp: float, game_over: bool) -> void:
+	var became_game_over: bool = not is_game_over and game_over
 	hull_integrity = clampf(hp, 0.0, 100.0)
 	is_game_over = game_over
+	if became_game_over and is_inside_tree():
+		SfxBus.play(get_tree(), "hull_breach")
+		CameraShake.shake(get_tree(), 0.75)
 	refresh_player_locks()
 	_update_hud()
 
 
 @rpc("authority", "call_local", "reliable")
+func _sync_water_level(level: float) -> void:
+	water_level = clampf(level, 0.0, 1.0)
+
+
+@rpc("authority", "call_local", "reliable")
 func _sync_pump_state(active: bool, time_left: float, cooldown_left: float, net_drain: float) -> void:
+	var became_active: bool = not pump_active and active
 	pump_active = active
 	pump_time_remaining = maxf(0.0, time_left)
 	pump_cooldown_remaining = maxf(0.0, cooldown_left)
 	current_net_drain = net_drain
+	if became_active and is_inside_tree():
+		SfxBus.play(get_tree(), "bilge_pump")
 	_update_hud()
 
 
@@ -457,6 +499,7 @@ func _reset_state_local() -> void:
 	pump_time_remaining = 0.0
 	pump_cooldown_remaining = 0.0
 	current_net_drain = 0.0
+	water_level = 0.0
 	_spawn_timer = 0.0
 	_sync_timer = 0.0
 
