@@ -74,11 +74,11 @@ func _physics_process(delta: float) -> void:
 
 	# Validate active hold-to-repair state; release cleanly on key-up, exit, or completion.
 	if _repairing_leak != null:
-		if not is_instance_valid(_repairing_leak) or not Input.is_action_pressed("interact") or not _repairing_leak.is_player_in_range(self):
+		if not _has_active_leak() or not Input.is_action_pressed("interact") or not _repairing_leak.is_player_in_range(self):
 			_end_repair()
 
 	# Lock horizontal movement while holding E to repair a hull leak.
-	if _repairing_leak != null:
+	if _has_active_leak():
 		velocity.x = 0.0
 		velocity.z = 0.0
 		var to_leak := _repairing_leak.global_position - global_position
@@ -129,7 +129,11 @@ func get_carried_item_type() -> String:
 
 
 func is_repairing() -> bool:
-	return is_instance_valid(_repairing_leak)
+	return _has_active_leak()
+
+
+func _has_active_leak() -> bool:
+	return is_instance_valid(_repairing_leak) and _repairing_leak.is_inside_tree()
 
 
 ## Locks or unlocks local player movement and interaction (e.g., during Game Over).
@@ -260,14 +264,27 @@ func _try_interact() -> void:
 
 
 func _begin_repair(leak: HullLeak) -> void:
+	if not is_instance_valid(leak) or not leak.is_inside_tree():
+		return
+
 	_repairing_leak = leak
+	if not leak.tree_exiting.is_connected(_on_repairing_leak_exiting):
+		leak.tree_exiting.connect(_on_repairing_leak_exiting, CONNECT_ONE_SHOT)
 	leak.start_repair(self)
 
 
-func _end_repair() -> void:
-	if is_instance_valid(_repairing_leak):
-		_repairing_leak.stop_repair(self)
+func _on_repairing_leak_exiting() -> void:
 	_repairing_leak = null
+
+
+func _end_repair() -> void:
+	var leak := _repairing_leak
+	_repairing_leak = null
+	if is_instance_valid(leak):
+		if leak.tree_exiting.is_connected(_on_repairing_leak_exiting):
+			leak.tree_exiting.disconnect(_on_repairing_leak_exiting)
+		if leak.is_inside_tree():
+			leak.stop_repair(self)
 
 
 func _find_closest_station() -> InteractableStation:

@@ -68,7 +68,12 @@ func _physics_process(delta: float) -> void:
 		_sync_repair_state.rpc(repair_progress, 0)
 		return
 
-	repair_progress = minf(100.0, repair_progress + repair_rate * delta)
+	var speed_mult: float = 1.0
+	var run_mgr := get_tree().get_first_node_in_group("run_manager")
+	if run_mgr and run_mgr.has_method("get_repair_speed_multiplier"):
+		speed_mult = float(run_mgr.get_repair_speed_multiplier())
+
+	repair_progress = minf(100.0, repair_progress + repair_rate * speed_mult * delta)
 
 	if repair_progress >= 100.0:
 		active_repairer_peer_id = 0

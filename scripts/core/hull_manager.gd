@@ -32,6 +32,7 @@ extends Node
 
 var hull_integrity: float = 100.0
 var is_game_over: bool = false
+var encounter_active: bool = false
 
 var pump_active: bool = false
 var pump_time_remaining: float = 0.0
@@ -82,7 +83,7 @@ func _process(delta: float) -> void:
 
 	_update_repair_hint()
 
-	if not multiplayer.is_server() or is_game_over:
+	if not multiplayer.is_server() or is_game_over or not encounter_active:
 		return
 
 	# Tick bilge pump active duration / cooldown on the server.
@@ -91,9 +92,9 @@ func _process(delta: float) -> void:
 		pump_time_remaining = maxf(0.0, pump_time_remaining - delta)
 		if pump_time_remaining <= 0.0:
 			pump_active = false
-			pump_cooldown_remaining = pump_cooldown
+			pump_cooldown_remaining = _get_effective_pump_cooldown()
 			pump_state_changed = true
-			print("[HullManager] Bilge pump finished -> cooldown %.0fs" % pump_cooldown)
+			print("[HullManager] Bilge pump finished -> cooldown %.0fs" % pump_cooldown_remaining)
 	elif pump_cooldown_remaining > 0.0:
 		pump_cooldown_remaining = maxf(0.0, pump_cooldown_remaining - delta)
 		if pump_cooldown_remaining <= 0.0:
@@ -148,21 +149,108 @@ func calculate_leak_drain(leak_count: int) -> float:
 	if leak_count <= 0:
 		return 0.0
 	var escalation: float = 1.0 + float(maxi(0, leak_count - 1)) * multi_leak_escalation
-	return minf(max_leak_drain_per_sec, float(leak_count) * base_drain_per_leak * escalation)
+	var raw: float = minf(max_leak_drain_per_sec, float(leak_count) * base_drain_per_leak * escalation)
+	return raw * _get_drain_multiplier()
 
 
 ## Server-side entry point called by BilgePump station when a player presses E.
 func try_activate_pump(player_name: String) -> bool:
-	if not multiplayer.is_server() or is_game_over:
+	if not multiplayer.is_server() or is_game_over or not encounter_active:
 		return false
 	if pump_active or pump_cooldown_remaining > 0.0:
 		return false
 
 	pump_active = true
-	pump_time_remaining = pump_duration
-	print("[HullManager] Player %s activated bilge pump (%.0fs)" % [player_name, pump_duration])
+	pump_time_remaining = _get_effective_pump_duration()
+	print("[HullManager] Player %s activated bilge pump (%.0fs)" % [player_name, pump_time_remaining])
 	_sync_pump_state.rpc(pump_active, pump_time_remaining, pump_cooldown_remaining, current_net_drain)
 	return true
+
+
+## Called by RunManager when starting a new sector encounter.
+func start_encounter(spawn_interval: float) -> void:
+	if not multiplayer.is_server():
+		return
+
+	encounter_active = true
+	leak_spawn_interval = spawn_interval
+	_spawn_timer = 0.0
+	_sync_timer = 0.0
+	if _leak_slots.size() > 0:
+		_spawn_leak_rpc.rpc(0, 0.0, 0)
+	current_net_drain = calculate_leak_drain(active_leaks_container.get_child_count())
+	_sync_pump_state.rpc(pump_active, pump_time_remaining, pump_cooldown_remaining, current_net_drain)
+	_sync_hull_state.rpc(hull_integrity, is_game_over)
+
+
+## Called by RunManager when a sector encounter is cleared.
+func end_encounter_clear_leaks() -> void:
+	if not multiplayer.is_server():
+		return
+
+	encounter_active = false
+	pump_active = false
+	pump_time_remaining = 0.0
+	current_net_drain = 0.0
+	_spawn_timer = 0.0
+
+	var slots_to_remove: Array[int] = []
+	for child in active_leaks_container.get_children():
+		var leak := child as HullLeak
+		if leak:
+			slots_to_remove.append(leak.slot_index)
+	for slot_idx in slots_to_remove:
+		_remove_leak_rpc.rpc(slot_idx)
+
+	_sync_pump_state.rpc(pump_active, pump_time_remaining, pump_cooldown_remaining, 0.0)
+	_sync_hull_state.rpc(hull_integrity, is_game_over)
+
+
+## Heals hull integrity on the server (e.g., Repair Dock), capped at 100%.
+func heal_hull_on_server(amount: float) -> void:
+	if not multiplayer.is_server():
+		return
+
+	hull_integrity = minf(100.0, hull_integrity + amount)
+	_sync_hull_state.rpc(hull_integrity, is_game_over)
+
+
+## Returns seconds until the next leak spawn during an active encounter.
+func get_next_leak_countdown() -> float:
+	if not encounter_active:
+		return 0.0
+	return maxf(0.0, leak_spawn_interval - _spawn_timer)
+
+
+## Public wrapper so Victory overlay can reuse the exact same host restart flow.
+func request_host_restart() -> void:
+	_on_restart_pressed()
+
+
+## Re-evaluates player movement locks based on both Game Over and RunManager overlay phases.
+func refresh_player_locks() -> void:
+	var run_mgr := get_tree().get_first_node_in_group("run_manager")
+	var overlay_lock: bool = run_mgr != null and run_mgr.has_method("should_lock_players") and run_mgr.should_lock_players()
+	_set_all_players_locked(is_game_over or overlay_lock)
+
+
+func _get_drain_multiplier() -> float:
+	var run_mgr := get_tree().get_first_node_in_group("run_manager")
+	if run_mgr and run_mgr.has_method("get_drain_multiplier"):
+		return float(run_mgr.get_drain_multiplier())
+	return 1.0
+
+
+func _get_effective_pump_duration() -> float:
+	var run_mgr := get_tree().get_first_node_in_group("run_manager")
+	var bonus: float = float(run_mgr.get_pump_duration_bonus()) if run_mgr and run_mgr.has_method("get_pump_duration_bonus") else 0.0
+	return pump_duration + bonus
+
+
+func _get_effective_pump_cooldown() -> float:
+	var run_mgr := get_tree().get_first_node_in_group("run_manager")
+	var reduction: float = float(run_mgr.get_pump_cooldown_reduction()) if run_mgr and run_mgr.has_method("get_pump_cooldown_reduction") else 0.0
+	return maxf(2.0, pump_cooldown - reduction)
 
 
 func _has_active_network_session() -> bool:
@@ -177,8 +265,10 @@ func _start_host_session() -> void:
 	if hull_hud:
 		hull_hud.show()
 	_reset_state_local()
-	# Spawn the initial test leak at slot 0 (near the central bulkhead).
-	if _leak_slots.size() > 0:
+	# If RunManager is present, stay in PORT until host selects a route node.
+	var run_mgr := get_tree().get_first_node_in_group("run_manager")
+	if not run_mgr and _leak_slots.size() > 0:
+		encounter_active = true
 		_spawn_leak_rpc.rpc(0, 0.0, 0)
 	current_net_drain = calculate_leak_drain(active_leaks_container.get_child_count())
 	_sync_pump_state.rpc(pump_active, pump_time_remaining, pump_cooldown_remaining, current_net_drain)
@@ -223,8 +313,14 @@ func _on_restart_pressed() -> void:
 	print("[HullManager] Host restarting hull session...")
 	_reset_hull_rpc.rpc()
 	_reset_players_and_stations()
-	if _leak_slots.size() > 0:
+
+	var run_mgr := get_tree().get_first_node_in_group("run_manager")
+	if run_mgr and run_mgr.has_method("reset_run_on_server"):
+		run_mgr.reset_run_on_server()
+	elif _leak_slots.size() > 0:
+		encounter_active = true
 		_spawn_leak_rpc.rpc(0, 0.0, 0)
+
 	current_net_drain = calculate_leak_drain(active_leaks_container.get_child_count())
 	_sync_pump_state.rpc(pump_active, pump_time_remaining, pump_cooldown_remaining, current_net_drain)
 	_sync_hull_state.rpc(hull_integrity, is_game_over)
@@ -321,7 +417,7 @@ func _remove_leak_rpc(slot_index: int) -> void:
 func _sync_hull_state(hp: float, game_over: bool) -> void:
 	hull_integrity = clampf(hp, 0.0, 100.0)
 	is_game_over = game_over
-	_set_all_players_locked(is_game_over)
+	refresh_player_locks()
 	_update_hud()
 
 
@@ -356,6 +452,7 @@ func _reset_hull_rpc() -> void:
 func _reset_state_local() -> void:
 	hull_integrity = 100.0
 	is_game_over = false
+	encounter_active = false
 	pump_active = false
 	pump_time_remaining = 0.0
 	pump_cooldown_remaining = 0.0

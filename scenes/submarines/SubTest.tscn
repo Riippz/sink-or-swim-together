@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="PackedScene" path="res://assets/models/submarines/sub_mk1_hull.blend" id="1_hull"]
 [ext_resource type="PackedScene" path="res://assets/models/stations/torpedo_tube.blend" id="2_tube"]
@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://scripts/core/hull_manager.gd" id="12_hull_manager"]
 [ext_resource type="Script" path="res://scripts/core/pulsing_light.gd" id="99_warn"]
 [ext_resource type="PackedScene" path="res://scenes/stations/BilgePump.tscn" id="13_bilge_pump"]
+[ext_resource type="Script" path="res://scripts/core/run_manager.gd" id="14_run_manager"]
 
 [sub_resource type="Environment" id="Environment_mk1"]
 background_mode = 1
@@ -117,6 +118,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 0, 0.2)
 [node name="HullManager" type="Node" parent="."]
 script = ExtResource("12_hull_manager")
 
+[node name="RunManager" type="Node" parent="."]
+script = ExtResource("14_run_manager")
+
 [node name="LeakSlots" type="Node3D" parent="."]
 
 [node name="LeakSlot0" type="Marker3D" parent="LeakSlots"]
@@ -137,8 +141,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 0.05, 1.5)
 visible = false
 
 [node name="TopLeftMargin" type="MarginContainer" parent="HullHUD"]
-offset_right = 270.0
-offset_bottom = 140.0
+offset_right = 310.0
+offset_bottom = 190.0
 theme_override_constants/margin_left = 16
 theme_override_constants/margin_top = 16
 
@@ -155,6 +159,14 @@ theme_override_constants/margin_bottom = 8
 [node name="VBoxContainer" type="VBoxContainer" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer"]
 layout_mode = 2
 theme_override_constants/separation = 4
+
+[node name="SectorLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Sector 1/3 | Scrap: 0"
+
+[node name="EncounterLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Port — Select Route"
 
 [node name="HullLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -236,6 +248,67 @@ theme_override_constants/margin_bottom = 8
 [node name="RepairHintLabel" type="Label" parent="HullHUD/BottomHintCenter/RepairHintPanel/MarginContainer"]
 layout_mode = 2
 text = "Hold [E] to repair leak"
+horizontal_alignment = 1
+
+[node name="RunOverlayCenter" type="CenterContainer" parent="HullHUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PanelContainer" type="PanelContainer" parent="HullHUD/RunOverlayCenter"]
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+
+[node name="MarginContainer" type="MarginContainer" parent="HullHUD/RunOverlayCenter/PanelContainer"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="VBoxContainer" type="VBoxContainer" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OverlayTitleLabel" type="Label" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "PORT — ROUTE MAP (SECTOR 1/3)"
+horizontal_alignment = 1
+
+[node name="OverlaySubtitleLabel" type="Label" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Scrap: 0 | Perks: None"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ChoiceButtons" type="VBoxContainer" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ChoiceBtn1" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer/ChoiceButtons"]
+layout_mode = 2
+text = "Shallow Reef (Easy)"
+
+[node name="ChoiceBtn2" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer/ChoiceButtons"]
+layout_mode = 2
+text = "Enemy Patrol (Normal)"
+
+[node name="ChoiceBtn3" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer/ChoiceButtons"]
+layout_mode = 2
+text = "Repair Dock"
+
+[node name="VictoryRestartButton" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer"]
+visible = false
+layout_mode = 2
+text = "Restart Run (Host)"
+
+[node name="WaitingHostLabel" type="Label" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer"]
+visible = false
+layout_mode = 2
+text = "Waiting for host..."
 horizontal_alignment = 1
 
 [node name="WarnLightBow" type="OmniLight3D" parent="."]
