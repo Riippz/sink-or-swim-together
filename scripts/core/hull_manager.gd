@@ -29,6 +29,7 @@ var _leak_slots: Array[Marker3D] = []
 
 
 func _ready() -> void:
+	add_to_group("hull_manager")
 	if leak_slots_container:
 		for child in leak_slots_container.get_children():
 			if child is Marker3D:
@@ -147,9 +148,35 @@ func _on_restart_pressed() -> void:
 
 	print("[HullManager] Host restarting hull session...")
 	_reset_hull_rpc.rpc()
+	_reset_players_and_stations()
 	if _leak_slots.size() > 0:
 		_spawn_leak_rpc.rpc(0, 0.0, 0)
 	_sync_hull_state.rpc(hull_integrity, is_game_over)
+
+
+func _reset_players_and_stations() -> void:
+	var scene_root := get_tree().current_scene
+	if not scene_root:
+		return
+
+	# Reset all connected players' positions, carried items, and control locks.
+	var players_container := scene_root.get_node_or_null("Players")
+	var spawn_point := get_parent().get_node_or_null("SpawnPoint") as Marker3D
+	var base_pos: Vector3 = spawn_point.global_position if spawn_point else Vector3.ZERO
+
+	if players_container:
+		var idx: int = 0
+		for child in players_container.get_children():
+			if child.has_method("reset_for_restart_rpc"):
+				var offset_x: float = (idx % 4) * 1.5 - 1.5
+				var target_pos: Vector3 = base_pos + Vector3(offset_x, 0.0, 0.0)
+				child.reset_for_restart_rpc.rpc(target_pos)
+			idx += 1
+
+	# Reset stations that hold match state (e.g., loaded torpedo tube).
+	for node in get_tree().get_nodes_in_group("interactable_stations"):
+		if node.has_method("reset_station_on_server"):
+			node.reset_station_on_server()
 
 
 func _try_spawn_random_leak() -> void:
@@ -218,7 +245,22 @@ func _remove_leak_rpc(slot_index: int) -> void:
 func _sync_hull_state(hp: float, game_over: bool) -> void:
 	hull_integrity = clampf(hp, 0.0, 100.0)
 	is_game_over = game_over
+	_set_all_players_locked(is_game_over)
 	_update_hud()
+
+
+func _set_all_players_locked(locked: bool) -> void:
+	var scene_root := get_tree().current_scene
+	if not scene_root:
+		return
+
+	var players_container := scene_root.get_node_or_null("Players")
+	if not players_container:
+		return
+
+	for child in players_container.get_children():
+		if child.has_method("set_input_locked"):
+			child.set_input_locked(locked)
 
 
 @rpc("authority", "call_local", "reliable")

@@ -53,6 +53,9 @@ func _request_interact(peer_id: int) -> void:
 
 
 func _handle_server_interact(peer_id: int) -> void:
+	if _is_game_over():
+		return
+
 	var player := _find_player_by_peer_id(peer_id)
 	if not is_instance_valid(player):
 		return
@@ -62,6 +65,11 @@ func _handle_server_interact(peer_id: int) -> void:
 		return
 
 	_on_server_interact(player)
+
+
+func _is_game_over() -> bool:
+	var hull_mgr := get_tree().get_first_node_in_group("hull_manager")
+	return hull_mgr != null and hull_mgr.get("is_game_over") == true
 
 
 ## Override in subclasses to handle the validated interaction on the server.

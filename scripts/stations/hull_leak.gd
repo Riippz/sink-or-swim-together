@@ -105,7 +105,7 @@ func _request_set_repairing(peer_id: int, is_repairing: bool) -> void:
 
 func _set_repairing_on_server(peer_id: int, is_repairing: bool) -> void:
 	if is_repairing:
-		if repair_progress >= 100.0:
+		if repair_progress >= 100.0 or _is_game_over():
 			return
 
 		var player := _find_player_by_peer_id(peer_id)

@@ -23,6 +23,11 @@ func _on_peer_connected(peer_id: int) -> void:
 		_sync_loaded_state.rpc_id(peer_id, is_loaded)
 
 
+func reset_station_on_server() -> void:
+	if multiplayer.is_server() and is_loaded:
+		_sync_loaded_state.rpc(false)
+
+
 func _on_server_interact(player: Node3D) -> void:
 	if not is_loaded:
 		if not player.has_method("get_carried_item_type") or not player.has_method("set_carried_item_rpc"):

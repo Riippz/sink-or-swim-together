@@ -29,6 +29,7 @@ var current_anim: String = ANIM_IDLE:
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _repairing_leak: HullLeak = null
 var _anim_player: AnimationPlayer = null
+var _input_locked: bool = false
 
 
 func _enter_tree() -> void:
@@ -60,6 +61,16 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= _gravity * delta
 	else:
 		velocity.y = 0.0
+
+	# Freeze horizontal movement and animations while Game Over is active.
+	if _input_locked:
+		if _repairing_leak != null:
+			_end_repair()
+		velocity.x = 0.0
+		velocity.z = 0.0
+		move_and_slide()
+		current_anim = ANIM_IDLE
+		return
 
 	# Validate active hold-to-repair state; release cleanly on key-up, exit, or completion.
 	if _repairing_leak != null:
@@ -99,7 +110,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_multiplayer_authority():
+	if not is_multiplayer_authority() or _input_locked:
 		return
 
 	if event.is_action_pressed("interact") and not event.is_echo():
@@ -119,6 +130,35 @@ func get_carried_item_type() -> String:
 
 func is_repairing() -> bool:
 	return is_instance_valid(_repairing_leak)
+
+
+## Locks or unlocks local player movement and interaction (e.g., during Game Over).
+func set_input_locked(locked: bool) -> void:
+	_input_locked = locked
+	if locked:
+		if _repairing_leak != null:
+			_end_repair()
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if is_multiplayer_authority():
+			current_anim = ANIM_IDLE
+
+
+## Called by the server on restart to reset position, carried item, and unlock controls.
+@rpc("any_peer", "call_local", "reliable")
+func reset_for_restart_rpc(spawn_pos: Vector3) -> void:
+	var sender_id: int = multiplayer.get_remote_sender_id()
+	if sender_id != 0 and sender_id != 1:
+		return
+
+	_input_locked = false
+	_repairing_leak = null
+	_apply_carried_item("")
+	global_position = spawn_pos
+	rotation = Vector3.ZERO
+	velocity = Vector3.ZERO
+	if is_multiplayer_authority():
+		current_anim = ANIM_IDLE
 
 
 ## Called by the server to synchronize what item this player is carrying across all peers.
