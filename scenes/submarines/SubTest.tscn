@@ -1,0 +1,109 @@
+﻿[gd_scene load_steps=15 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/submarines/sub_mk1_hull.blend" id="1_hull"]
+[ext_resource type="PackedScene" path="res://assets/models/stations/torpedo_tube.blend" id="2_tube"]
+[ext_resource type="PackedScene" path="res://assets/models/stations/ammo_crate.blend" id="3_ammo"]
+[ext_resource type="PackedScene" path="res://assets/models/stations/helm_console.blend" id="4_helm"]
+[ext_resource type="PackedScene" path="res://assets/models/stations/sonar_console.blend" id="5_sonar"]
+[ext_resource type="PackedScene" path="res://assets/models/stations/reactor_core.blend" id="6_reactor"]
+[ext_resource type="Script" path="res://scripts/stations/torpedo_tube.gd" id="7_tube_script"]
+[ext_resource type="Script" path="res://scripts/stations/sonar_console.gd" id="8_sonar_script"]
+[ext_resource type="Script" path="res://scripts/stations/helm_console.gd" id="9_helm_script"]
+[ext_resource type="Script" path="res://scripts/stations/ammo_crate.gd" id="10_ammo_script"]
+[ext_resource type="Script" path="res://scripts/stations/reactor_core.gd" id="11_reactor_script"]
+
+[sub_resource type="Environment" id="Environment_mk1"]
+background_mode = 1
+background_color = Color(0.05, 0.12, 0.18, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.65, 0.72, 0.8, 1)
+ambient_light_energy = 0.7
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_zone_tube"]
+height = 2.4
+radius = 2.2
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_zone_std"]
+height = 2.4
+radius = 2.0
+
+[node name="SubTest" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_mk1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 12, 0)
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.766044, 0.642788, 0, -0.642788, 0.766044, 0, 9.5, 11.5)
+current = true
+fov = 45.0
+
+[node name="HullMK1" parent="." instance=ExtResource("1_hull")]
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+
+[node name="Stations" type="Node3D" parent="."]
+
+[node name="TorpedoTubeVisual" parent="Stations" instance=ExtResource("2_tube")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, -1.4)
+script = ExtResource("7_tube_script")
+
+[node name="Muzzle" type="Marker3D" parent="Stations/TorpedoTubeVisual"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -1.35, 0.85, 0)
+
+[node name="InteractionZone" type="Area3D" parent="Stations/TorpedoTubeVisual"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/TorpedoTubeVisual/InteractionZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("CylinderShape3D_zone_tube")
+
+[node name="StatusLabel" type="Label3D" parent="Stations/TorpedoTubeVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
+billboard = 1
+text = "EMPTY"
+font_size = 44
+outline_size = 8
+
+[node name="SonarConsoleVisual" parent="Stations" instance=ExtResource("5_sonar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 0, 1.8)
+script = ExtResource("8_sonar_script")
+
+[node name="InteractionZone" type="Area3D" parent="Stations/SonarConsoleVisual"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/SonarConsoleVisual/InteractionZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("CylinderShape3D_zone_std")
+
+[node name="HelmConsoleVisual" parent="Stations" instance=ExtResource("4_helm")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0, 1.8)
+script = ExtResource("9_helm_script")
+
+[node name="InteractionZone" type="Area3D" parent="Stations/HelmConsoleVisual"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/HelmConsoleVisual/InteractionZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("CylinderShape3D_zone_std")
+
+[node name="AmmoCrateVisual" parent="Stations" instance=ExtResource("3_ammo")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0, 1.6)
+script = ExtResource("10_ammo_script")
+
+[node name="InteractionZone" type="Area3D" parent="Stations/AmmoCrateVisual"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/AmmoCrateVisual/InteractionZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("CylinderShape3D_zone_std")
+
+[node name="ReactorCoreVisual" parent="Stations" instance=ExtResource("6_reactor")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.8, 0, -1.5)
+script = ExtResource("11_reactor_script")
+
+[node name="InteractionZone" type="Area3D" parent="Stations/ReactorCoreVisual"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/ReactorCoreVisual/InteractionZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("CylinderShape3D_zone_tube")

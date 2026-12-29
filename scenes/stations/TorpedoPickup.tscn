@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/stations/torpedo_pickup.gd" id="1_pickup"]
+[ext_resource type="PackedScene" path="res://assets/models/props/torpedo_item.blend" id="2_model"]
+
+[node name="TorpedoPickup" type="Node3D"]
+script = ExtResource("1_pickup")
+
+[node name="TorpedoModel" parent="." instance=ExtResource("2_model")]

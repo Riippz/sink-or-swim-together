@@ -8,5 +8,4 @@
 # System/IDE files
 .DS_Store
 Thumbs.db
-*.uid
 export_presets.cfg
