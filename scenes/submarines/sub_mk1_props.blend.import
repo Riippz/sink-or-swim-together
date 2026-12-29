@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b4oawl23ebq1s"
-path="res://.godot/imported/sub_mk1_props.blend-9417b0463dfe4c506c22ccc84e9ea5a5.scn"
+path="res://.godot/imported/sub_mk1_props.blend-8e6ed06c90b12f535878c5540f1091f7.scn"
 
 [deps]
 
-source_file="res://assets/models/submarines/sub_mk1_props.blend"
-dest_files=["res://.godot/imported/sub_mk1_props.blend-9417b0463dfe4c506c22ccc84e9ea5a5.scn"]
+source_file="res://scenes/submarines/sub_mk1_props.blend"
+dest_files=["res://.godot/imported/sub_mk1_props.blend-8e6ed06c90b12f535878c5540f1091f7.scn"]
 
 [params]
 
