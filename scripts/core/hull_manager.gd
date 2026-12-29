@@ -1,18 +1,29 @@
 extends Node
-## Server-authoritative hull integrity and leak spawning manager.
-## Syncs hull HP, active leaks, and game over / restart state to all connected peers.
+## Server-authoritative hull integrity, scaled leak drain, and bilge pump manager.
+## Syncs hull HP, active leaks, bilge pump state, and game over / restart to all peers.
 
 @export var hull_leak_scene: PackedScene = preload("res://scenes/stations/HullLeak.tscn")
 @export var max_active_leaks: int = 3
-@export var drain_per_leak_per_sec: float = 2.0
+@export var base_drain_per_leak: float = 0.75
+@export var multi_leak_escalation: float = 0.25
+@export var max_leak_drain_per_sec: float = 6.0
 @export var leak_spawn_interval: float = 15.0
 @export var sync_interval: float = 0.25
+
+@export_group("Bilge Pump")
+@export var pump_duration: float = 6.0
+@export var pump_cooldown: float = 10.0
+@export var pump_drain_reduction: float = 1.5
+@export var pump_recovery_rate: float = 0.8
+@export var pump_recovery_cap: float = 90.0
 
 @onready var leak_slots_container: Node3D = $"../LeakSlots"
 @onready var active_leaks_container: Node3D = $"../ActiveLeaks"
 @onready var hull_hud: CanvasLayer = $"../HullHUD"
 @onready var hull_label: Label = $"../HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer/HullLabel"
 @onready var leaks_label: Label = $"../HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer/LeaksLabel"
+@onready var drain_label: Label = $"../HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer/DrainLabel"
+@onready var pump_label: Label = $"../HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer/PumpLabel"
 @onready var game_over_panel: CenterContainer = $"../HullHUD/GameOverCenter"
 @onready var restart_button: Button = $"../HullHUD/GameOverCenter/PanelContainer/MarginContainer/VBoxContainer/RestartButton"
 @onready var restart_hint_label: Label = $"../HullHUD/GameOverCenter/PanelContainer/MarginContainer/VBoxContainer/RestartHintLabel"
@@ -21,6 +32,11 @@ extends Node
 
 var hull_integrity: float = 100.0
 var is_game_over: bool = false
+
+var pump_active: bool = false
+var pump_time_remaining: float = 0.0
+var pump_cooldown_remaining: float = 0.0
+var current_net_drain: float = 0.0
 
 var _session_running: bool = false
 var _spawn_timer: float = 0.0
@@ -69,21 +85,54 @@ func _process(delta: float) -> void:
 	if not multiplayer.is_server() or is_game_over:
 		return
 
+	# Tick bilge pump active duration / cooldown on the server.
+	var pump_state_changed: bool = false
+	if pump_active:
+		pump_time_remaining = maxf(0.0, pump_time_remaining - delta)
+		if pump_time_remaining <= 0.0:
+			pump_active = false
+			pump_cooldown_remaining = pump_cooldown
+			pump_state_changed = true
+			print("[HullManager] Bilge pump finished -> cooldown %.0fs" % pump_cooldown)
+	elif pump_cooldown_remaining > 0.0:
+		pump_cooldown_remaining = maxf(0.0, pump_cooldown_remaining - delta)
+		if pump_cooldown_remaining <= 0.0:
+			pump_state_changed = true
+
 	var leak_count: int = active_leaks_container.get_child_count()
+	var raw_drain: float = calculate_leak_drain(leak_count)
 
-	# Drain hull integrity proportional to active leaks.
-	if leak_count > 0:
-		hull_integrity = maxf(0.0, hull_integrity - float(leak_count) * drain_per_leak_per_sec * delta)
-		if hull_integrity <= 0.0:
-			is_game_over = true
-			print("[HullManager] HULL BREACHED / GAME OVER!")
-			_sync_hull_state.rpc(0.0, true)
-			return
+	# Apply scaled leak drain, mitigated or slightly reversed (below cap) while bilge pump is active.
+	if pump_active:
+		if raw_drain > pump_drain_reduction:
+			current_net_drain = raw_drain - pump_drain_reduction
+			hull_integrity = maxf(0.0, hull_integrity - current_net_drain * delta)
+		else:
+			if hull_integrity < pump_recovery_cap:
+				current_net_drain = -pump_recovery_rate
+				hull_integrity = minf(pump_recovery_cap, hull_integrity + pump_recovery_rate * delta)
+			else:
+				current_net_drain = 0.0
+	else:
+		current_net_drain = raw_drain
+		if current_net_drain > 0.0:
+			hull_integrity = maxf(0.0, hull_integrity - current_net_drain * delta)
 
-	# Periodically sync hull HP to clients.
+	if hull_integrity <= 0.0:
+		is_game_over = true
+		pump_active = false
+		pump_time_remaining = 0.0
+		current_net_drain = 0.0
+		print("[HullManager] HULL BREACHED / GAME OVER!")
+		_sync_pump_state.rpc(false, 0.0, pump_cooldown_remaining, 0.0)
+		_sync_hull_state.rpc(0.0, true)
+		return
+
+	# Sync hull HP and pump state periodically (or immediately on pump phase transition).
 	_sync_timer += delta
-	if _sync_timer >= sync_interval:
+	if pump_state_changed or _sync_timer >= sync_interval:
 		_sync_timer = 0.0
+		_sync_pump_state.rpc(pump_active, pump_time_remaining, pump_cooldown_remaining, current_net_drain)
 		_sync_hull_state.rpc(hull_integrity, is_game_over)
 
 	# Periodically spawn a new leak at an available slot up to max_active_leaks.
@@ -92,6 +141,28 @@ func _process(delta: float) -> void:
 		_spawn_timer = 0.0
 		if leak_count < max_active_leaks:
 			_try_spawn_random_leak()
+
+
+## Calculates total hull drain per second: linear base + escalation for 2+ leaks, clamped to max.
+func calculate_leak_drain(leak_count: int) -> float:
+	if leak_count <= 0:
+		return 0.0
+	var escalation: float = 1.0 + float(maxi(0, leak_count - 1)) * multi_leak_escalation
+	return minf(max_leak_drain_per_sec, float(leak_count) * base_drain_per_leak * escalation)
+
+
+## Server-side entry point called by BilgePump station when a player presses E.
+func try_activate_pump(player_name: String) -> bool:
+	if not multiplayer.is_server() or is_game_over:
+		return false
+	if pump_active or pump_cooldown_remaining > 0.0:
+		return false
+
+	pump_active = true
+	pump_time_remaining = pump_duration
+	print("[HullManager] Player %s activated bilge pump (%.0fs)" % [player_name, pump_duration])
+	_sync_pump_state.rpc(pump_active, pump_time_remaining, pump_cooldown_remaining, current_net_drain)
+	return true
 
 
 func _has_active_network_session() -> bool:
@@ -109,6 +180,8 @@ func _start_host_session() -> void:
 	# Spawn the initial test leak at slot 0 (near the central bulkhead).
 	if _leak_slots.size() > 0:
 		_spawn_leak_rpc.rpc(0, 0.0, 0)
+	current_net_drain = calculate_leak_drain(active_leaks_container.get_child_count())
+	_sync_pump_state.rpc(pump_active, pump_time_remaining, pump_cooldown_remaining, current_net_drain)
 	_sync_hull_state.rpc(hull_integrity, is_game_over)
 
 
@@ -134,7 +207,8 @@ func _on_peer_connected(peer_id: int) -> void:
 	if not multiplayer.is_server() or not _session_running:
 		return
 
-	# Sync current hull state and all active leaks to the newly joined client.
+	# Sync current hull state, bilge pump state, and all active leaks to the newly joined client.
+	_sync_pump_state.rpc_id(peer_id, pump_active, pump_time_remaining, pump_cooldown_remaining, current_net_drain)
 	_sync_hull_state.rpc_id(peer_id, hull_integrity, is_game_over)
 	for child in active_leaks_container.get_children():
 		var leak := child as HullLeak
@@ -151,6 +225,8 @@ func _on_restart_pressed() -> void:
 	_reset_players_and_stations()
 	if _leak_slots.size() > 0:
 		_spawn_leak_rpc.rpc(0, 0.0, 0)
+	current_net_drain = calculate_leak_drain(active_leaks_container.get_child_count())
+	_sync_pump_state.rpc(pump_active, pump_time_remaining, pump_cooldown_remaining, current_net_drain)
 	_sync_hull_state.rpc(hull_integrity, is_game_over)
 
 
@@ -249,6 +325,15 @@ func _sync_hull_state(hp: float, game_over: bool) -> void:
 	_update_hud()
 
 
+@rpc("authority", "call_local", "reliable")
+func _sync_pump_state(active: bool, time_left: float, cooldown_left: float, net_drain: float) -> void:
+	pump_active = active
+	pump_time_remaining = maxf(0.0, time_left)
+	pump_cooldown_remaining = maxf(0.0, cooldown_left)
+	current_net_drain = net_drain
+	_update_hud()
+
+
 func _set_all_players_locked(locked: bool) -> void:
 	var scene_root := get_tree().current_scene
 	if not scene_root:
@@ -271,6 +356,10 @@ func _reset_hull_rpc() -> void:
 func _reset_state_local() -> void:
 	hull_integrity = 100.0
 	is_game_over = false
+	pump_active = false
+	pump_time_remaining = 0.0
+	pump_cooldown_remaining = 0.0
+	current_net_drain = 0.0
 	_spawn_timer = 0.0
 	_sync_timer = 0.0
 
@@ -298,6 +387,28 @@ func _update_hud() -> void:
 	if leaks_label:
 		leaks_label.text = "Active Leaks: %d" % leak_count
 		leaks_label.modulate = Color(1.0, 0.45, 0.35, 1) if leak_count > 0 else Color(0.8, 0.9, 0.95, 1)
+
+	if drain_label:
+		if current_net_drain > 0.01:
+			drain_label.text = "Drain: -%.1f%%/s" % current_net_drain
+			drain_label.modulate = Color(1.0, 0.45, 0.3, 1)
+		elif current_net_drain < -0.01:
+			drain_label.text = "Drain: +%.1f%%/s (Pumping)" % absf(current_net_drain)
+			drain_label.modulate = Color(0.3, 0.9, 1.0, 1)
+		else:
+			drain_label.text = "Drain: 0.0%/s"
+			drain_label.modulate = Color(0.75, 0.85, 0.9, 1)
+
+	if pump_label:
+		if pump_active:
+			pump_label.text = "Bilge Pump: Active (%ds)" % int(ceil(pump_time_remaining))
+			pump_label.modulate = Color(0.3, 0.9, 1.0, 1)
+		elif pump_cooldown_remaining > 0.0:
+			pump_label.text = "Bilge Pump: Cooldown (%ds)" % int(ceil(pump_cooldown_remaining))
+			pump_label.modulate = Color(0.98, 0.8, 0.25, 1)
+		else:
+			pump_label.text = "Bilge Pump: Ready"
+			pump_label.modulate = Color(0.45, 0.95, 0.55, 1)
 
 	if game_over_panel:
 		game_over_panel.visible = is_game_over
@@ -335,8 +446,20 @@ func _update_repair_hint() -> void:
 			repair_hint_label.text = "Repairing leak... (release E to stop)"
 		else:
 			repair_hint_label.text = "Hold [E] to repair leak"
-	else:
-		repair_hint_panel.hide()
+		return
+
+	var bilge_pump := get_parent().get_node_or_null("Stations/BilgePump") as InteractableStation
+	if bilge_pump and bilge_pump.is_player_in_range(local_player):
+		repair_hint_panel.show()
+		if pump_active:
+			repair_hint_label.text = "Bilge Pump Active (%ds)" % int(ceil(pump_time_remaining))
+		elif pump_cooldown_remaining > 0.0:
+			repair_hint_label.text = "Bilge Pump Cooling Down (%ds)" % int(ceil(pump_cooldown_remaining))
+		else:
+			repair_hint_label.text = "Press [E] to activate Bilge Pump"
+		return
+
+	repair_hint_panel.hide()
 
 
 func _find_local_player() -> Node3D:
