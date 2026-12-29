@@ -24,6 +24,15 @@ func _on_peer_disconnected(peer_id: int) -> void:
 
 
 func _on_server_interact(player: Node3D) -> void:
+	if not is_inside_tree():
+		return
+
+	# If any torpedo tube is loaded during an active sector, pressing E at the helm fires it.
+	for node in get_tree().get_nodes_in_group("torpedo_tubes"):
+		if is_instance_valid(node) and node.has_method("try_fire_on_server"):
+			if node.try_fire_on_server(player.name):
+				return
+
 	var peer_id: int = player.get_multiplayer_authority()
 	if active_peer_id == 0:
 		_sync_pilot.rpc(peer_id)

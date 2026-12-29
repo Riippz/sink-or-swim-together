@@ -48,6 +48,9 @@ var current_route_name: String = ""
 var _current_route_reward: int = 0
 var _session_running: bool = false
 var _sync_timer: float = 0.0
+var _banner_panel: PanelContainer = null
+var _banner_label: Label = null
+var _banner_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -68,10 +71,13 @@ func _ready() -> void:
 
 	if run_overlay:
 		run_overlay.hide()
+	_setup_floating_banner()
 	_update_ui()
 
 
 func _process(delta: float) -> void:
+	_update_floating_banner(delta)
+
 	var active_peer := _has_active_network_session()
 
 	if active_peer and multiplayer.is_server() and not _session_running:
@@ -139,6 +145,84 @@ func get_pump_cooldown_reduction() -> float:
 ## Returns true when players should be paused by a run overlay (PORT, PERK_SELECT, VICTORY, GAME_OVER).
 func should_lock_players() -> bool:
 	return _session_running and phase != Phase.ENCOUNTER
+
+
+## Returns true while a sector encounter is actively running.
+func is_encounter_active() -> bool:
+	return _session_running and phase == Phase.ENCOUNTER
+
+
+## Host-authoritative torpedo payoff: shaves time off the active sector timer and notifies all peers.
+func apply_torpedo_hit_on_server(seconds_shaved: float = 8.0) -> void:
+	if not is_inside_tree() or not multiplayer.is_server() or phase != Phase.ENCOUNTER:
+		return
+
+	encounter_timer = maxf(0.0, encounter_timer - seconds_shaved)
+	_show_banner_rpc.rpc("TORPEDO FIRED! -%ds" % int(round(seconds_shaved)), 2.4)
+
+	if encounter_timer <= 0.0:
+		_complete_encounter_on_server()
+	else:
+		_broadcast_run_state()
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_banner_rpc(message: String, duration: float) -> void:
+	if not is_inside_tree() or not is_instance_valid(_banner_panel) or not is_instance_valid(_banner_label):
+		return
+
+	_banner_label.text = message
+	_banner_panel.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	_banner_panel.show()
+	_banner_timer = maxf(0.5, duration)
+
+
+func _setup_floating_banner() -> void:
+	var hull_hud := get_parent().get_node_or_null("HullHUD") if get_parent() else null
+	if not hull_hud:
+		return
+
+	var anchor := CenterContainer.new()
+	anchor.name = "FloatingBannerTop"
+	anchor.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	anchor.offset_top = 18.0
+	anchor.offset_bottom = 68.0
+	anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var panel := PanelContainer.new()
+	panel.visible = false
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var lbl := Label.new()
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.modulate = Color(1.0, 0.82, 0.25, 1.0)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	margin.add_child(lbl)
+	panel.add_child(margin)
+	anchor.add_child(panel)
+	hull_hud.add_child(anchor)
+
+	_banner_panel = panel
+	_banner_label = lbl
+
+
+func _update_floating_banner(delta: float) -> void:
+	if _banner_timer <= 0.0 or not is_instance_valid(_banner_panel):
+		return
+
+	_banner_timer = maxf(0.0, _banner_timer - delta)
+	if _banner_timer <= 0.0:
+		_banner_panel.hide()
+	elif _banner_timer < 0.5:
+		_banner_panel.modulate.a = _banner_timer / 0.5
 
 
 ## --- Host-Only Route & Perk RPCs ---
@@ -226,6 +310,7 @@ func _stop_session() -> void:
 	current_route_name = ""
 	if run_overlay:
 		run_overlay.hide()
+	_setup_floating_banner()
 	_update_ui()
 
 

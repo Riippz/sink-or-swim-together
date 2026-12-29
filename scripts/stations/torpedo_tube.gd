@@ -13,6 +13,7 @@ var is_loaded: bool = false
 
 func _ready() -> void:
 	super._ready()
+	add_to_group("torpedo_tubes")
 	_update_visuals()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 
@@ -41,10 +42,30 @@ func _on_server_interact(player: Node3D) -> void:
 		_sync_loaded_state.rpc(true)
 		print("[TorpedoTube] Loaded by player %s" % player.name)
 	else:
-		# Reset to empty and fire a networked projectile from the muzzle.
-		_sync_loaded_state.rpc(false)
+		try_fire_on_server(player.name)
+
+
+## Host-authoritative firing entry point (callable from TorpedoTube or HelmConsole).
+func try_fire_on_server(firer_name: String) -> bool:
+	if not is_inside_tree() or not multiplayer.is_server() or not is_loaded or _is_game_over():
+		return false
+
+	# Only allow firing during an active sector encounter when RunManager is present.
+	var run_mgr := get_tree().get_first_node_in_group("run_manager")
+	if run_mgr and run_mgr.has_method("is_encounter_active") and not run_mgr.is_encounter_active():
+		return false
+
+	# Flip state immediately on the host to prevent double-firing on the same frame.
+	is_loaded = false
+	_sync_loaded_state.rpc(false)
+	if is_instance_valid(muzzle) and muzzle.is_inside_tree():
 		_spawn_projectile.rpc(muzzle.global_transform)
-		print("[TorpedoTube] Fired by player %s" % player.name)
+
+	if run_mgr and run_mgr.has_method("apply_torpedo_hit_on_server"):
+		run_mgr.apply_torpedo_hit_on_server(8.0)
+
+	print("[TorpedoTube] Fired by player %s" % firer_name)
+	return true
 
 
 @rpc("authority", "call_local", "reliable")

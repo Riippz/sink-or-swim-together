@@ -20,13 +20,20 @@
 [ext_resource type="Script" path="res://scripts/core/sfx_bus.gd" id="101_sfx_bus"]
 [ext_resource type="Shader" path="res://resources/shaders/flood_water.gdshader" id="102_water_shader"]
 [ext_resource type="Script" path="res://scripts/core/flood_water.gd" id="103_flood_water"]
+[ext_resource type="Script" path="res://scripts/core/ocean_backdrop.gd" id="104_ocean_backdrop"]
 
 [sub_resource type="Environment" id="Environment_mk1"]
 background_mode = 1
-background_color = Color(0.05, 0.12, 0.18, 1)
+background_color = Color(0.02, 0.09, 0.16, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.65, 0.72, 0.8, 1)
 ambient_light_energy = 0.7
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.03, 0.13, 0.21, 1)
+fog_density = 0.85
+fog_depth_begin = 18.5
+fog_depth_end = 38.0
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_zone_tube"]
 height = 2.4
@@ -52,6 +59,30 @@ size = Vector2(13.2, 5.2)
 subdivide_width = 64
 subdivide_depth = 32
 
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_prop_bubbles"]
+emission_shape = 1
+emission_sphere_radius = 0.22
+direction = Vector3(1, 0.14, 0)
+spread = 16.0
+initial_velocity_min = 2.6
+initial_velocity_max = 4.4
+gravity = Vector3(0, 0.45, 0)
+scale_min = 0.45
+scale_max = 1.25
+color = Color(0.75, 0.94, 1, 0.55)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_prop_bubble"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.76, 0.95, 1, 0.55)
+
+[sub_resource type="SphereMesh" id="SphereMesh_prop_bubble"]
+material = SubResource("StandardMaterial3D_prop_bubble")
+radius = 0.06
+height = 0.12
+radial_segments = 8
+rings = 4
+
 [node name="SubTest" type="Node3D" unique_id=1735259158]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=113113963]
@@ -69,6 +100,23 @@ script = ExtResource("100_cam_shake")
 
 [node name="SfxBus" type="Node" parent="."]
 script = ExtResource("101_sfx_bus")
+
+[node name="OceanBackdrop" type="Node3D" parent="."]
+script = ExtResource("104_ocean_backdrop")
+
+[node name="BowHeadlight" type="SpotLight3D" parent="."]
+transform = Transform3D(0, -0.207912, 0.978148, 0, 0.978148, 0.207912, -1, 0, 0, -7.1, 0.6, 0)
+light_color = Color(0.75, 0.94, 1, 1)
+light_energy = 5.5
+spot_range = 18.0
+spot_angle = 32.0
+
+[node name="SternPropBubbles" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.2, 0.1, 0)
+amount = 24
+lifetime = 1.6
+process_material = SubResource("ParticleProcessMaterial_prop_bubbles")
+draw_pass_1 = SubResource("SphereMesh_prop_bubble")
 
 [node name="HullMK1" parent="." unique_id=580773681 instance=ExtResource("1_hull")]
 

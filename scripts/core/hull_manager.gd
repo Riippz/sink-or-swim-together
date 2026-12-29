@@ -599,6 +599,18 @@ func _update_repair_hint() -> void:
 			repair_hint_label.text = "Press [E] to activate Bilge Pump"
 		return
 
+	# Show fire prompt at a loaded TorpedoTube or HelmConsole during an active encounter.
+	var run_mgr := get_tree().get_first_node_in_group("run_manager")
+	var in_sector: bool = run_mgr == null or (run_mgr.has_method("is_encounter_active") and run_mgr.is_encounter_active())
+	if in_sector:
+		var tube := get_parent().get_node_or_null("Stations/TorpedoTubeVisual") as InteractableStation
+		var helm := get_parent().get_node_or_null("Stations/HelmConsoleVisual") as InteractableStation
+		if tube and tube.get("is_loaded") == true:
+			if tube.is_player_in_range(local_player) or (helm and helm.is_player_in_range(local_player)):
+				repair_hint_panel.show()
+				repair_hint_label.text = "Press [E] to FIRE TORPEDO (-8s)"
+				return
+
 	repair_hint_panel.hide()
 
 
