@@ -1,20 +1,21 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene format=3 uid="uid://c6r4iiceltw71"]
 
-[ext_resource type="PackedScene" path="res://assets/models/submarines/sub_mk1_hull.blend" id="1_hull"]
-[ext_resource type="PackedScene" path="res://assets/models/stations/torpedo_tube.blend" id="2_tube"]
-[ext_resource type="PackedScene" path="res://assets/models/stations/ammo_crate.blend" id="3_ammo"]
-[ext_resource type="PackedScene" path="res://assets/models/stations/helm_console.blend" id="4_helm"]
-[ext_resource type="PackedScene" path="res://assets/models/stations/sonar_console.blend" id="5_sonar"]
-[ext_resource type="PackedScene" path="res://assets/models/stations/reactor_core.blend" id="6_reactor"]
-[ext_resource type="Script" path="res://scripts/stations/torpedo_tube.gd" id="7_tube_script"]
-[ext_resource type="Script" path="res://scripts/stations/sonar_console.gd" id="8_sonar_script"]
-[ext_resource type="Script" path="res://scripts/stations/helm_console.gd" id="9_helm_script"]
-[ext_resource type="Script" path="res://scripts/stations/ammo_crate.gd" id="10_ammo_script"]
-[ext_resource type="Script" path="res://scripts/stations/reactor_core.gd" id="11_reactor_script"]
-[ext_resource type="Script" path="res://scripts/core/hull_manager.gd" id="12_hull_manager"]
-[ext_resource type="Script" path="res://scripts/core/pulsing_light.gd" id="99_warn"]
+[ext_resource type="PackedScene" uid="uid://d1ewl3bwdi8t6" path="res://assets/models/submarines/sub_mk1_hull.blend" id="1_hull"]
+[ext_resource type="PackedScene" uid="uid://cxmvybgj3aate" path="res://assets/models/stations/torpedo_tube.blend" id="2_tube"]
+[ext_resource type="PackedScene" uid="uid://dtn3whtpb0mtl" path="res://assets/models/stations/ammo_crate.blend" id="3_ammo"]
+[ext_resource type="PackedScene" uid="uid://ckrl2tc1sj272" path="res://assets/models/stations/helm_console.blend" id="4_helm"]
+[ext_resource type="PackedScene" uid="uid://dsr0e7j3d8mbp" path="res://assets/models/stations/sonar_console.blend" id="5_sonar"]
+[ext_resource type="PackedScene" uid="uid://dqg14t1nan6h2" path="res://assets/models/stations/reactor_core.blend" id="6_reactor"]
+[ext_resource type="Script" uid="uid://bpmugx5ygrxnm" path="res://scripts/stations/torpedo_tube.gd" id="7_tube_script"]
+[ext_resource type="Script" uid="uid://cwkpguv8ycruw" path="res://scripts/stations/sonar_console.gd" id="8_sonar_script"]
+[ext_resource type="Script" uid="uid://cv0frkic7mj0v" path="res://scripts/stations/helm_console.gd" id="9_helm_script"]
+[ext_resource type="Script" uid="uid://d3ji1lepeduc0" path="res://scripts/stations/ammo_crate.gd" id="10_ammo_script"]
+[ext_resource type="Script" uid="uid://bm02vadksx83v" path="res://scripts/stations/reactor_core.gd" id="11_reactor_script"]
+[ext_resource type="Script" uid="uid://c3unquod8gnjq" path="res://scripts/core/hull_manager.gd" id="12_hull_manager"]
 [ext_resource type="PackedScene" path="res://scenes/stations/BilgePump.tscn" id="13_bilge_pump"]
-[ext_resource type="Script" path="res://scripts/core/run_manager.gd" id="14_run_manager"]
+[ext_resource type="Script" uid="uid://bo03j87d5pkvc" path="res://scripts/core/run_manager.gd" id="14_run_manager"]
+[ext_resource type="PackedScene" uid="uid://b4oawl23ebq1s" path="res://scenes/submarines/sub_mk1_props.blend" id="17_n4gfj"]
+[ext_resource type="Script" uid="uid://ja2kwx8gxqr5" path="res://scripts/core/pulsing_light.gd" id="99_warn"]
 
 [sub_resource type="Environment" id="Environment_mk1"]
 background_mode = 1
@@ -31,160 +32,160 @@ radius = 2.2
 height = 2.4
 radius = 2.0
 
-[node name="SubTest" type="Node3D"]
+[node name="SubTest" type="Node3D" unique_id=1735259158]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=113113963]
 environment = SubResource("Environment_mk1")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1614128281]
 transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 12, 0)
 shadow_enabled = true
 
-[node name="Camera3D" type="Camera3D" parent="."]
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1887907724]
 transform = Transform3D(1, 0, 0, 0, 0.766044, 0.642788, 0, -0.642788, 0.766044, 0, 9.5, 11.5)
 current = true
 fov = 45.0
 
-[node name="HullMK1" parent="." instance=ExtResource("1_hull")]
+[node name="HullMK1" parent="." unique_id=580773681 instance=ExtResource("1_hull")]
 
-[node name="SpawnPoint" type="Marker3D" parent="."]
+[node name="SpawnPoint" type="Marker3D" parent="." unique_id=1529466198]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
 
-[node name="Stations" type="Node3D" parent="."]
+[node name="Stations" type="Node3D" parent="." unique_id=1988382553]
 
-[node name="TorpedoTubeVisual" parent="Stations" instance=ExtResource("2_tube")]
+[node name="TorpedoTubeVisual" parent="Stations" unique_id=1403915529 instance=ExtResource("2_tube")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, -1.4)
 script = ExtResource("7_tube_script")
 
-[node name="Muzzle" type="Marker3D" parent="Stations/TorpedoTubeVisual"]
+[node name="Muzzle" type="Marker3D" parent="Stations/TorpedoTubeVisual" unique_id=1347188634]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -1.35, 0.85, 0)
 
-[node name="InteractionZone" type="Area3D" parent="Stations/TorpedoTubeVisual"]
+[node name="InteractionZone" type="Area3D" parent="Stations/TorpedoTubeVisual" unique_id=467043617]
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/TorpedoTubeVisual/InteractionZone"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/TorpedoTubeVisual/InteractionZone" unique_id=1420436400]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("CylinderShape3D_zone_tube")
 
-[node name="StatusLabel" type="Label3D" parent="Stations/TorpedoTubeVisual"]
+[node name="StatusLabel" type="Label3D" parent="Stations/TorpedoTubeVisual" unique_id=976236188]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, 0)
 billboard = 1
 text = "EMPTY"
 font_size = 44
 outline_size = 8
 
-[node name="SonarConsoleVisual" parent="Stations" instance=ExtResource("5_sonar")]
+[node name="SonarConsoleVisual" parent="Stations" unique_id=1040402945 instance=ExtResource("5_sonar")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 0, 1.8)
 script = ExtResource("8_sonar_script")
 
-[node name="InteractionZone" type="Area3D" parent="Stations/SonarConsoleVisual"]
+[node name="InteractionZone" type="Area3D" parent="Stations/SonarConsoleVisual" unique_id=1644113802]
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/SonarConsoleVisual/InteractionZone"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/SonarConsoleVisual/InteractionZone" unique_id=852831707]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("CylinderShape3D_zone_std")
 
-[node name="HelmConsoleVisual" parent="Stations" instance=ExtResource("4_helm")]
+[node name="HelmConsoleVisual" parent="Stations" unique_id=1507053807 instance=ExtResource("4_helm")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0, 1.8)
 script = ExtResource("9_helm_script")
 
-[node name="InteractionZone" type="Area3D" parent="Stations/HelmConsoleVisual"]
+[node name="InteractionZone" type="Area3D" parent="Stations/HelmConsoleVisual" unique_id=506456937]
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/HelmConsoleVisual/InteractionZone"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/HelmConsoleVisual/InteractionZone" unique_id=161382260]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("CylinderShape3D_zone_std")
 
-[node name="AmmoCrateVisual" parent="Stations" instance=ExtResource("3_ammo")]
+[node name="AmmoCrateVisual" parent="Stations" unique_id=2139458002 instance=ExtResource("3_ammo")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0, 1.6)
 script = ExtResource("10_ammo_script")
 
-[node name="InteractionZone" type="Area3D" parent="Stations/AmmoCrateVisual"]
+[node name="InteractionZone" type="Area3D" parent="Stations/AmmoCrateVisual" unique_id=1463986012]
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/AmmoCrateVisual/InteractionZone"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/AmmoCrateVisual/InteractionZone" unique_id=569411427]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("CylinderShape3D_zone_std")
 
-[node name="ReactorCoreVisual" parent="Stations" instance=ExtResource("6_reactor")]
+[node name="ReactorCoreVisual" parent="Stations" unique_id=599794573 instance=ExtResource("6_reactor")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.8, 0, -1.5)
 script = ExtResource("11_reactor_script")
 
-[node name="InteractionZone" type="Area3D" parent="Stations/ReactorCoreVisual"]
+[node name="InteractionZone" type="Area3D" parent="Stations/ReactorCoreVisual" unique_id=1286956555]
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/ReactorCoreVisual/InteractionZone"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Stations/ReactorCoreVisual/InteractionZone" unique_id=474515491]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
 shape = SubResource("CylinderShape3D_zone_tube")
 
-[node name="BilgePump" parent="Stations" instance=ExtResource("13_bilge_pump")]
+[node name="BilgePump" parent="Stations" unique_id=936882676 instance=ExtResource("13_bilge_pump")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 0, 0.2)
 
-[node name="HullManager" type="Node" parent="."]
+[node name="HullManager" type="Node" parent="." unique_id=116843148]
 script = ExtResource("12_hull_manager")
 
-[node name="RunManager" type="Node" parent="."]
+[node name="RunManager" type="Node" parent="." unique_id=15914371]
 script = ExtResource("14_run_manager")
 
-[node name="LeakSlots" type="Node3D" parent="."]
+[node name="LeakSlots" type="Node3D" parent="." unique_id=644073250]
 
-[node name="LeakSlot0" type="Marker3D" parent="LeakSlots"]
+[node name="LeakSlot0" type="Marker3D" parent="LeakSlots" unique_id=236875534]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.05, 0)
 
-[node name="LeakSlot1" type="Marker3D" parent="LeakSlots"]
+[node name="LeakSlot1" type="Marker3D" parent="LeakSlots" unique_id=1457175970]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.05, -1.6)
 
-[node name="LeakSlot2" type="Marker3D" parent="LeakSlots"]
+[node name="LeakSlot2" type="Marker3D" parent="LeakSlots" unique_id=831102743]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0.05, -0.8)
 
-[node name="LeakSlot3" type="Marker3D" parent="LeakSlots"]
+[node name="LeakSlot3" type="Marker3D" parent="LeakSlots" unique_id=139879619]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 0.05, 1.5)
 
-[node name="ActiveLeaks" type="Node3D" parent="."]
+[node name="ActiveLeaks" type="Node3D" parent="." unique_id=509375087]
 
-[node name="HullHUD" type="CanvasLayer" parent="."]
+[node name="HullHUD" type="CanvasLayer" parent="." unique_id=447063280]
 visible = false
 
-[node name="TopLeftMargin" type="MarginContainer" parent="HullHUD"]
+[node name="TopLeftMargin" type="MarginContainer" parent="HullHUD" unique_id=1853979789]
 offset_right = 310.0
 offset_bottom = 190.0
 theme_override_constants/margin_left = 16
 theme_override_constants/margin_top = 16
 
-[node name="PanelContainer" type="PanelContainer" parent="HullHUD/TopLeftMargin"]
+[node name="PanelContainer" type="PanelContainer" parent="HullHUD/TopLeftMargin" unique_id=783249046]
 layout_mode = 2
 
-[node name="MarginContainer" type="MarginContainer" parent="HullHUD/TopLeftMargin/PanelContainer"]
+[node name="MarginContainer" type="MarginContainer" parent="HullHUD/TopLeftMargin/PanelContainer" unique_id=1197938876]
 layout_mode = 2
 theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 8
 
-[node name="VBoxContainer" type="VBoxContainer" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer"]
+[node name="VBoxContainer" type="VBoxContainer" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer" unique_id=323905891]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="SectorLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="SectorLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer" unique_id=1360255758]
 layout_mode = 2
 text = "Sector 1/3 | Scrap: 0"
 
-[node name="EncounterLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="EncounterLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer" unique_id=1255708609]
 layout_mode = 2
 text = "Port — Select Route"
 
-[node name="HullLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="HullLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer" unique_id=1044367959]
 layout_mode = 2
 text = "Hull: 100%"
 
-[node name="LeaksLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="LeaksLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer" unique_id=29780479]
 layout_mode = 2
 text = "Active Leaks: 0"
 
-[node name="DrainLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="DrainLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer" unique_id=1408694712]
 layout_mode = 2
 text = "Drain: 0.0%/s"
 
-[node name="PumpLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="PumpLabel" type="Label" parent="HullHUD/TopLeftMargin/PanelContainer/MarginContainer/VBoxContainer" unique_id=1126927380]
 layout_mode = 2
 text = "Bilge Pump: Ready"
 
-[node name="GameOverCenter" type="CenterContainer" parent="HullHUD"]
+[node name="GameOverCenter" type="CenterContainer" parent="HullHUD" unique_id=1495653622]
 visible = false
 anchors_preset = 15
 anchor_right = 1.0
@@ -192,38 +193,38 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="PanelContainer" type="PanelContainer" parent="HullHUD/GameOverCenter"]
+[node name="PanelContainer" type="PanelContainer" parent="HullHUD/GameOverCenter" unique_id=53601405]
 custom_minimum_size = Vector2(320, 0)
 layout_mode = 2
 
-[node name="MarginContainer" type="MarginContainer" parent="HullHUD/GameOverCenter/PanelContainer"]
+[node name="MarginContainer" type="MarginContainer" parent="HullHUD/GameOverCenter/PanelContainer" unique_id=1985133850]
 layout_mode = 2
 theme_override_constants/margin_left = 24
 theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 20
 
-[node name="VBoxContainer" type="VBoxContainer" parent="HullHUD/GameOverCenter/PanelContainer/MarginContainer"]
+[node name="VBoxContainer" type="VBoxContainer" parent="HullHUD/GameOverCenter/PanelContainer/MarginContainer" unique_id=571904076]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="GameOverLabel" type="Label" parent="HullHUD/GameOverCenter/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="GameOverLabel" type="Label" parent="HullHUD/GameOverCenter/PanelContainer/MarginContainer/VBoxContainer" unique_id=230203868]
 layout_mode = 2
 text = "HULL BREACHED
 GAME OVER"
 horizontal_alignment = 1
 
-[node name="RestartButton" type="Button" parent="HullHUD/GameOverCenter/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="RestartButton" type="Button" parent="HullHUD/GameOverCenter/PanelContainer/MarginContainer/VBoxContainer" unique_id=673847876]
 layout_mode = 2
 text = "Restart (Host)"
 
-[node name="RestartHintLabel" type="Label" parent="HullHUD/GameOverCenter/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="RestartHintLabel" type="Label" parent="HullHUD/GameOverCenter/PanelContainer/MarginContainer/VBoxContainer" unique_id=846467774]
 visible = false
 layout_mode = 2
 text = "Waiting for host to restart..."
 horizontal_alignment = 1
 
-[node name="BottomHintCenter" type="CenterContainer" parent="HullHUD"]
+[node name="BottomHintCenter" type="CenterContainer" parent="HullHUD" unique_id=770221455]
 anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
@@ -234,23 +235,23 @@ grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
 
-[node name="RepairHintPanel" type="PanelContainer" parent="HullHUD/BottomHintCenter"]
+[node name="RepairHintPanel" type="PanelContainer" parent="HullHUD/BottomHintCenter" unique_id=1963551242]
 visible = false
 layout_mode = 2
 
-[node name="MarginContainer" type="MarginContainer" parent="HullHUD/BottomHintCenter/RepairHintPanel"]
+[node name="MarginContainer" type="MarginContainer" parent="HullHUD/BottomHintCenter/RepairHintPanel" unique_id=773501186]
 layout_mode = 2
 theme_override_constants/margin_left = 14
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 8
 
-[node name="RepairHintLabel" type="Label" parent="HullHUD/BottomHintCenter/RepairHintPanel/MarginContainer"]
+[node name="RepairHintLabel" type="Label" parent="HullHUD/BottomHintCenter/RepairHintPanel/MarginContainer" unique_id=223904671]
 layout_mode = 2
 text = "Hold [E] to repair leak"
 horizontal_alignment = 1
 
-[node name="RunOverlayCenter" type="CenterContainer" parent="HullHUD"]
+[node name="RunOverlayCenter" type="CenterContainer" parent="HullHUD" unique_id=1553358081]
 visible = false
 anchors_preset = 15
 anchor_right = 1.0
@@ -258,69 +259,71 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="PanelContainer" type="PanelContainer" parent="HullHUD/RunOverlayCenter"]
+[node name="PanelContainer" type="PanelContainer" parent="HullHUD/RunOverlayCenter" unique_id=1665602455]
 custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
 
-[node name="MarginContainer" type="MarginContainer" parent="HullHUD/RunOverlayCenter/PanelContainer"]
+[node name="MarginContainer" type="MarginContainer" parent="HullHUD/RunOverlayCenter/PanelContainer" unique_id=1896917073]
 layout_mode = 2
 theme_override_constants/margin_left = 24
 theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 20
 
-[node name="VBoxContainer" type="VBoxContainer" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer"]
+[node name="VBoxContainer" type="VBoxContainer" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer" unique_id=334747272]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="OverlayTitleLabel" type="Label" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="OverlayTitleLabel" type="Label" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer" unique_id=826387291]
 layout_mode = 2
 text = "PORT — ROUTE MAP (SECTOR 1/3)"
 horizontal_alignment = 1
 
-[node name="OverlaySubtitleLabel" type="Label" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="OverlaySubtitleLabel" type="Label" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer" unique_id=904766670]
 layout_mode = 2
 text = "Scrap: 0 | Perks: None"
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="ChoiceButtons" type="VBoxContainer" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="ChoiceButtons" type="VBoxContainer" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer" unique_id=117740670]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="ChoiceBtn1" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer/ChoiceButtons"]
+[node name="ChoiceBtn1" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer/ChoiceButtons" unique_id=933855496]
 layout_mode = 2
 text = "Shallow Reef (Easy)"
 
-[node name="ChoiceBtn2" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer/ChoiceButtons"]
+[node name="ChoiceBtn2" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer/ChoiceButtons" unique_id=1682488944]
 layout_mode = 2
 text = "Enemy Patrol (Normal)"
 
-[node name="ChoiceBtn3" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer/ChoiceButtons"]
+[node name="ChoiceBtn3" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer/ChoiceButtons" unique_id=1958998151]
 layout_mode = 2
 text = "Repair Dock"
 
-[node name="VictoryRestartButton" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="VictoryRestartButton" type="Button" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer" unique_id=210870382]
 visible = false
 layout_mode = 2
 text = "Restart Run (Host)"
 
-[node name="WaitingHostLabel" type="Label" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer"]
+[node name="WaitingHostLabel" type="Label" parent="HullHUD/RunOverlayCenter/PanelContainer/MarginContainer/VBoxContainer" unique_id=1397959266]
 visible = false
 layout_mode = 2
 text = "Waiting for host..."
 horizontal_alignment = 1
 
-[node name="WarnLightBow" type="OmniLight3D" parent="."]
+[node name="WarnLightBow" type="OmniLight3D" parent="." unique_id=1626683393]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.45, 1.65, 0)
 light_color = Color(1, 0.16, 0.1, 1)
 light_energy = 2.0
 omni_range = 6.0
 script = ExtResource("99_warn")
 
-[node name="WarnLightStern" type="OmniLight3D" parent="."]
+[node name="WarnLightStern" type="OmniLight3D" parent="." unique_id=1675968992]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.45, 1.65, 0)
 light_color = Color(1, 0.16, 0.1, 1)
 light_energy = 2.0
 omni_range = 6.0
 script = ExtResource("99_warn")
+
+[node name="SubMK1Props" parent="." unique_id=1760375720 instance=ExtResource("17_n4gfj")]
