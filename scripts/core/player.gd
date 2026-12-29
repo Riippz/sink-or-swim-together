@@ -2,16 +2,33 @@ extends CharacterBody3D
 ## Networked player controller for Sink or Swim Together.
 ## Authority is assigned per-peer using the node's name (peer ID).
 
+const ANIM_IDLE: String = "idle"
+const ANIM_WALK: String = "walk"
+const ANIM_CARRY_WALK: String = "carry_walk"
+const ANIM_REPAIR_HOLD: String = "repair_hold"
+const ANIM_BLEND_TIME: float = 0.15
+
 @export var move_speed: float = 6.0
 @export var turn_speed: float = 12.0
 @export var torpedo_pickup_scene: PackedScene = preload("res://scenes/stations/TorpedoPickup.tscn")
 
+@onready var crew_model: Node3D = $CrewModel
 @onready var carry_slot: Marker3D = $CarrySlot
 
 var carried_item: Node3D = null
 var carried_item_type: String = ""
 
+## Synced via MultiplayerSynchronizer so remote peers play matching clips.
+var current_anim: String = ANIM_IDLE:
+	set(value):
+		if current_anim == value:
+			return
+		current_anim = value
+		_play_anim(current_anim)
+
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var _repairing_leak: HullLeak = null
+var _anim_player: AnimationPlayer = null
 
 
 func _enter_tree() -> void:
@@ -21,13 +38,9 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
-	# Vary capsule tint by peer ID for easy visual identification during testing.
-	var mesh_instance: MeshInstance3D = $MeshInstance3D
-	if mesh_instance:
-		var mat := StandardMaterial3D.new()
-		var peer_id := get_multiplayer_authority()
-		mat.albedo_color = Color.from_hsv(fmod(float(peer_id) * 0.27, 1.0), 0.65, 0.9)
-		mesh_instance.material_override = mat
+	_apply_peer_tint()
+	_setup_animations()
+	_play_anim(current_anim)
 
 	# Sync existing carried item to late-joining peers.
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -48,6 +61,24 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = 0.0
 
+	# Validate active hold-to-repair state; release cleanly on key-up, exit, or completion.
+	if _repairing_leak != null:
+		if not is_instance_valid(_repairing_leak) or not Input.is_action_pressed("interact") or not _repairing_leak.is_player_in_range(self):
+			_end_repair()
+
+	# Lock horizontal movement while holding E to repair a hull leak.
+	if _repairing_leak != null:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		var to_leak := _repairing_leak.global_position - global_position
+		to_leak.y = 0.0
+		if to_leak.length_squared() > 0.001:
+			var target_yaw := atan2(-to_leak.x, -to_leak.z)
+			rotation.y = lerp_angle(rotation.y, target_yaw, clampf(turn_speed * delta, 0.0, 1.0))
+		move_and_slide()
+		_update_animation_state()
+		return
+
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := Vector3(input_dir.x, 0.0, input_dir.y)
 
@@ -64,14 +95,18 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, move_speed)
 
 	move_and_slide()
+	_update_animation_state()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority():
 		return
 
-	if event.is_action_pressed("interact"):
+	if event.is_action_pressed("interact") and not event.is_echo():
 		_try_interact()
+	elif event.is_action_released("interact"):
+		if _repairing_leak != null:
+			_end_repair()
 
 
 func is_carrying_item() -> bool:
@@ -80,6 +115,10 @@ func is_carrying_item() -> bool:
 
 func get_carried_item_type() -> String:
 	return carried_item_type
+
+
+func is_repairing() -> bool:
+	return is_instance_valid(_repairing_leak)
 
 
 ## Called by the server to synchronize what item this player is carrying across all peers.
@@ -107,10 +146,88 @@ func _apply_carried_item(item_type: String) -> void:
 			carried_item = pickup
 
 
+func _update_animation_state() -> void:
+	var target_anim: String = ANIM_IDLE
+	var horizontal_speed_sq: float = velocity.x * velocity.x + velocity.z * velocity.z
+
+	if is_repairing():
+		target_anim = ANIM_REPAIR_HOLD
+	elif horizontal_speed_sq > 0.04:
+		target_anim = ANIM_CARRY_WALK if is_carrying_item() else ANIM_WALK
+
+	current_anim = target_anim
+
+
+func _setup_animations() -> void:
+	if not crew_model:
+		return
+
+	_anim_player = crew_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if not _anim_player:
+		return
+
+	# Ensure all character loop clips repeat continuously.
+	for clip_name in [ANIM_IDLE, ANIM_WALK, ANIM_CARRY_WALK, ANIM_REPAIR_HOLD]:
+		if _anim_player.has_animation(clip_name):
+			var anim := _anim_player.get_animation(clip_name)
+			if anim:
+				anim.loop_mode = Animation.LOOP_LINEAR
+
+
+func _play_anim(clip_name: String) -> void:
+	if not _anim_player or not _anim_player.has_animation(clip_name):
+		return
+	if _anim_player.current_animation == clip_name and _anim_player.is_playing():
+		return
+
+	_anim_player.play(clip_name, ANIM_BLEND_TIME)
+
+
+func _apply_peer_tint() -> void:
+	if not crew_model:
+		return
+
+	var peer_id: int = get_multiplayer_authority()
+	var suit_color := Color.from_hsv(fmod(float(peer_id) * 0.27, 1.0), 0.65, 0.9)
+	_tint_suit_meshes(crew_model, suit_color)
+
+
+func _tint_suit_meshes(node: Node, suit_color: Color) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		if mesh_node.mesh:
+			var is_suit_part: bool = mesh_node.name == "Torso" or mesh_node.name == "Helmet"
+			for surface_idx in range(mesh_node.mesh.get_surface_count()):
+				var mat := mesh_node.get_active_material(surface_idx)
+				if mat is BaseMaterial3D and (mat.resource_name == "CrewSuit" or is_suit_part):
+					var tinted := mat.duplicate() as BaseMaterial3D
+					tinted.albedo_color = suit_color
+					mesh_node.set_surface_override_material(surface_idx, tinted)
+
+	for child in node.get_children():
+		_tint_suit_meshes(child, suit_color)
+
+
 func _try_interact() -> void:
 	var closest_station: InteractableStation = _find_closest_station()
-	if closest_station:
+	if not closest_station:
+		return
+
+	if closest_station is HullLeak:
+		_begin_repair(closest_station as HullLeak)
+	else:
 		closest_station.interact(self)
+
+
+func _begin_repair(leak: HullLeak) -> void:
+	_repairing_leak = leak
+	leak.start_repair(self)
+
+
+func _end_repair() -> void:
+	if is_instance_valid(_repairing_leak):
+		_repairing_leak.stop_repair(self)
+	_repairing_leak = null
 
 
 func _find_closest_station() -> InteractableStation:

@@ -30,6 +30,9 @@ func is_player_in_range(player: Node3D) -> bool:
 	if not is_instance_valid(player):
 		return false
 
+# if self is Area3D and self.overlaps_body(player):
+#     return true
+
 	if interaction_zone and interaction_zone.overlaps_body(player):
 		return true
 
